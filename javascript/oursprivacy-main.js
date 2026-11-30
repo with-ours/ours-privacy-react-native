@@ -6,13 +6,14 @@ import { OursPrivacyPersistent } from './oursprivacy-persistent';
 import { OursPrivacyQueueManager } from './oursprivacy-queue';
 import { OursPrivacyLogger } from './oursprivacy-logger';
 import packageJson from '../package.json';
-import { uuidv4 } from './oursprivacy-utils';
+import { copyProperties, uuidv4 } from './oursprivacy-utils';
 import { parseAttributionFromURL } from './oursprivacy-attribution';
 import { MobileSession } from './oursprivacy-mobile-session';
 import { AsyncStorageAdapter } from './oursprivacy-storage';
 import { normalizeMobilePayload } from './oursprivacy-mobile-payload';
 
 const CHECKPOINT_INTERVAL_MS = 10_000;
+const MAX_VISITOR_ID_LENGTH = 400;
 
 // Caller-facing user-property field names are camelCase. The wire format
 // (and server schema in @ours/types) is snake_case. Translate at the wire
@@ -385,13 +386,14 @@ export default class OursPrivacyMain {
   // Ingest strips unknown defaults, so mobile metadata belongs in eventProperties.
   getDefaultProperties(token, mobileSnapshot, includeAttribution = true) {
     const { OS, Version, constants } = Platform;
-    const { Model, Manufacturer, Brand } = constants || {};
+    const { Model, Manufacturer, Brand, Release } = constants || {};
     const { width, height } = Dimensions.get('screen');
 
     const props = {
       device_type: 'mobile',
       os_name: OS === 'ios' ? 'iOS' : OS === 'android' ? 'Android' : OS,
-      os_version: String(Version),
+      // Android's Platform.Version is the API level; Release is the OS version.
+      os_version: String(OS === 'android' && Release ? Release : Version),
       version: `react-native@${packageJson.version}`,
       screen_width: width,
       screen_height: height,
@@ -465,8 +467,17 @@ export default class OursPrivacyMain {
       return;
     }
     const atMs = Date.now();
+    const eventProperties = copyProperties(properties);
+    const callerUserProperties = copyProperties(userProperties);
     return this._serialize(() =>
-      this._track(token, eventName, properties, userProperties, true, atMs),
+      this._track(
+        token,
+        eventName,
+        eventProperties,
+        callerUserProperties,
+        true,
+        atMs,
+      ),
     );
   }
 
@@ -732,8 +743,9 @@ export default class OursPrivacyMain {
   // _composeUserProperties for the consent guard.
   async identify(token, userProperties) {
     const atMs = Date.now();
+    const callerUserProperties = copyProperties(userProperties);
     return this._serialize(() =>
-      this._track(token, '$identify', null, userProperties, false, atMs),
+      this._track(token, '$identify', null, callerUserProperties, false, atMs),
     );
   }
 
@@ -746,6 +758,17 @@ export default class OursPrivacyMain {
   }
 
   async _setVisitorId(token, visitorId) {
+    // One gate for setVisitorId(), the visitorId init option and deep links.
+    if (
+      typeof visitorId === 'string' &&
+      visitorId.length > MAX_VISITOR_ID_LENGTH
+    ) {
+      OursPrivacyLogger.warn(
+        token,
+        `Ignoring a visitor ID longer than ${MAX_VISITOR_ID_LENGTH} characters.`,
+      );
+      return;
+    }
     const previous = this.oursprivacyPersistent.getVisitorId(token);
     const resumeForeground =
       previous !== visitorId &&

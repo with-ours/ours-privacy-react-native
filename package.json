@@ -1,6 +1,6 @@
 {
   "name": "@oursprivacy/react-native",
-  "version": "4.1.4",
+  "version": "4.2.0",
   "description": "Official React Native Tracking Library for OursPrivacy Analytics",
   "main": "index.js",
   "types": "index.d.ts",
@@ -47,8 +47,8 @@
     "jest": "^30.3.0",
     "jest-fetch-mock": "^4.2.0",
     "prettier": "^3.6.2",
-    "react": "19.3.0",
-    "react-native": "0.87.1",
+    "react": "19.3.1",
+    "react-native": "0.88.1",
     "typescript": "^7.0.2"
   },
   "jest": {

@@ -5,7 +5,7 @@
 
 Privacy-first analytics for React Native.
 
-This SDK is pure JavaScript. It does not ship native iOS or Android modules. It supports Node 22+, React 18+, and React Native 0.76+. CI tests the React Native 0.76 floor and the current 0.87 demo.
+This SDK is pure JavaScript. It does not ship native iOS or Android modules. It supports Node 22+, React 18+, and React Native 0.76+. CI tests the React Native 0.76 floor and the current 0.88 demo.
 
 - [npm](https://www.npmjs.com/package/@oursprivacy/react-native)
 - [GitHub](https://github.com/with-ours/ours-privacy-react-native)
@@ -38,7 +38,7 @@ This SDK is pure JavaScript. It does not ship native iOS or Android modules. It 
 
 Version 4.0 requires Node 22+, React 18+, and React Native 0.76+. Upgrade the app's React Native toolchain before installing this SDK version.
 
-`@react-native-async-storage/async-storage` is now an optional peer. Install it directly in your app to keep visitor identity and queued events across restarts. Use Async Storage 2.2 with React Native 0.76 or Async Storage 3.1 with the React Native 0.87 demo. Without it, the SDK falls back to in-memory storage.
+`@react-native-async-storage/async-storage` is now an optional peer. Install it directly in your app to keep visitor identity and queued events across restarts. Use Async Storage 2.2 with React Native 0.76 or Async Storage 3.1 with the React Native 0.88 demo. Without it, the SDK falls back to in-memory storage.
 
 TypeScript event, custom, and consent property values must be JSON-compatible. Replace functions, class instances, and other unserializable values before calling `track()` or setting default properties. Optional `undefined` values remain valid and are omitted during JSON serialization. Consent can include boolean flags or string values.
 
@@ -55,7 +55,7 @@ npm install @oursprivacy/react-native
 npm install @react-native-async-storage/async-storage
 ```
 
-Install `@react-native-async-storage/async-storage` directly in your app if you want persistent storage in bare React Native projects. RN 0.76 apps should use Async Storage 2.2; the RN 0.87 demo uses Async Storage 3.1. The SDK accepts either major version as an optional peer.
+Install `@react-native-async-storage/async-storage` directly in your app if you want persistent storage in bare React Native projects. RN 0.76 apps should use Async Storage 2.2; the RN 0.88 demo uses Async Storage 3.1. The SDK accepts either major version as an optional peer.
 Without it, the SDK falls back to in-memory storage.
 
 ### 2. Initialize
@@ -701,7 +701,7 @@ The SDK sends a JSON body to `POST /ingest` on the configured `serverURL`. Under
         "os_version": "17.0",
         "device_vendor": "Apple",
         "device_model": "iPhone 16 Pro",
-        "version": "react-native@4.1.4",
+        "version": "react-native@4.2.0",
         "sid": "1791201600000"
       }
     }
