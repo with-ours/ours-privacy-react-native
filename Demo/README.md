@@ -11,7 +11,7 @@ npm ci
 cd Demo && npm ci
 ```
 
-The native shells follow React Native 0.87.1. Android builds need JDK 17, Android SDK Platform 37, Build Tools 37, and Android Studio with an API 35 emulator image. iOS builds need Xcode and CocoaPods.
+The native shells follow React Native 0.88.1. Android builds need JDK 17, Android SDK Platform 37, Build Tools 37, and Android Studio with an API 35 emulator image. iOS builds need Xcode and CocoaPods.
 
 ## Static checks
 

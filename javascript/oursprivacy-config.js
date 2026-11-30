@@ -2,6 +2,8 @@ import {
   defaultBatchSize,
   defaultFlushInterval,
   defaultServerURL,
+  maxBatchSize,
+  minBatchSize,
 } from './oursprivacy-constants';
 
 import { OursPrivacyLogger } from './oursprivacy-logger';
@@ -54,11 +56,22 @@ export class OursPrivacyConfig {
   }
 
   setFlushBatchSize(token, batchSize) {
+    if (typeof batchSize !== 'number' || Number.isNaN(batchSize)) {
+      OursPrivacyLogger.warn(
+        token,
+        `Ignoring invalid flush batch size: ${batchSize}`,
+      );
+      return;
+    }
+    const clamped = Math.min(
+      maxBatchSize,
+      Math.max(minBatchSize, Math.floor(batchSize)),
+    );
     this._config[token] = {
       ...this._config[token],
-      batchSize,
+      batchSize: clamped,
     };
-    OursPrivacyLogger.log(token, `Set flush batch size: ${batchSize}`);
+    OursPrivacyLogger.log(token, `Set flush batch size: ${clamped}`);
   }
 
   getFlushBatchSize(token) {

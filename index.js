@@ -102,7 +102,7 @@ export class OursPrivacy {
 
   /**
    * Set the maximum number of events sent in a single network request.
-   * Values above 50 are clamped to 50.
+   * Values are clamped to the range 1 to 50.
    */
   setFlushBatchSize(flushBatchSize) {
     this._requireInit();
@@ -278,7 +278,8 @@ export class OursPrivacy {
   /**
    * Update the visitor ID after initialization. Use this for web-to-app
    * identity stitching when the visitor ID arrives outside of a deep link.
-   * Sets is_manually_set_id: true on all subsequent events.
+   * Sets is_manually_set_id: true on all subsequent events. IDs longer than
+   * 400 characters are ignored with a warning.
    */
   async setVisitorId(visitorId) {
     this._requireInit();

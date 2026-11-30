@@ -28,4 +28,6 @@ export const getAppHasOpenedBeforeKey = (token) =>
 
 export const defaultServerURL = `https://cdn.oursprivacy.com`;
 export const defaultBatchSize = 50;
+export const minBatchSize = 1;
+export const maxBatchSize = 50;
 export const defaultFlushInterval = 10 * 1000; // 10s
