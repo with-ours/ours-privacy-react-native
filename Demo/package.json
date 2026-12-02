@@ -43,7 +43,7 @@
     "node": ">=22"
   },
   "overrides": {
-    "ws": "7.5.11",
+    "ws": "7.5.14",
     "js-yaml": "^4.3.2",
     "@istanbuljs/load-nyc-config": {
       "js-yaml": "^4.3.2"
