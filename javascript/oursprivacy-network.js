@@ -13,6 +13,10 @@ class OursPrivacyRequestCancelledError extends Error {
   }
 }
 
+// A request that hasn't finished (headers and body) by then is aborted and
+// retried like any other transient failure (PC-17; Android reads time out at 30 s).
+export const REQUEST_TIMEOUT_MS = 30000;
+
 export const OursPrivacyNetwork = (() => {
   const activeRequests = new Map();
 
@@ -62,28 +66,51 @@ export const OursPrivacyNetwork = (() => {
         throw new OursPrivacyRequestCancelledError();
       }
       OursPrivacyLogger.log(token, `Sending request to: ${url}`);
+      const attemptController = new AbortController();
+      const onCancel = () => attemptController.abort();
+      controller.signal.addEventListener('abort', onCancel, { once: true });
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        attemptController.abort();
+      }, REQUEST_TIMEOUT_MS);
       try {
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            token,
-            is_manually_set_id: isManuallySetId,
-            data,
-          }),
-          signal: controller.signal,
-        });
+        let responseText;
+        try {
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              token,
+              is_manually_set_id: isManuallySetId,
+              data,
+            }),
+            signal: attemptController.signal,
+          });
 
-        if (controller.signal.aborted) {
-          throw new OursPrivacyRequestCancelledError();
+          if (controller.signal.aborted) {
+            throw new OursPrivacyRequestCancelledError();
+          }
+          if (!response.ok) {
+            throw new OursPrivacyHttpError(
+              `HTTP error! status: ${response.status}`,
+              response.status,
+            );
+          }
+          responseText = await response.text();
+        } catch (error) {
+          if (timedOut && !controller.signal.aborted) {
+            throw new Error(
+              `Request timed out after ${REQUEST_TIMEOUT_MS / 1000} seconds`,
+              { cause: error },
+            );
+          }
+          throw error;
+        } finally {
+          // onCancel stays attached: an opt-out during a later backoff still
+          // aborts this attempt's signal, and it is released with `controller`.
+          clearTimeout(timer);
         }
-        if (!response.ok) {
-          throw new OursPrivacyHttpError(
-            `HTTP error! status: ${response.status}`,
-            response.status,
-          );
-        }
-        const responseText = await response.text();
         if (controller.signal.aborted) {
           throw new OursPrivacyRequestCancelledError();
         }

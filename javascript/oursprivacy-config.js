@@ -37,6 +37,22 @@ export class OursPrivacyConfig {
     }
   }
 
+  // Storage keys are `OURSPRIVACY_<token>_...`; returns the configured token
+  // that owns `key`, so storage errors log under that token's setting.
+  getTokenForStorageKey(key) {
+    if (typeof key !== 'string') return undefined;
+    let owner;
+    for (const token of Object.keys(this._config)) {
+      if (
+        key.startsWith(`OURSPRIVACY_${token}_`) &&
+        (owner === undefined || token.length > owner.length)
+      ) {
+        owner = token;
+      }
+    }
+    return owner;
+  }
+
   getLoggingEnabled(token) {
     return (this._config[token] && this._config[token].loggingEnabled) || false;
   }

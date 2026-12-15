@@ -1,4 +1,10 @@
+import { OursPrivacyConfig } from './oursprivacy-config';
 import { OursPrivacyLogger } from './oursprivacy-logger';
+
+const logStorageError = (key, message) => {
+  const token = OursPrivacyConfig.getInstance().getTokenForStorageKey(key);
+  if (token !== undefined) OursPrivacyLogger.error(token, message);
+};
 
 export class AsyncStorageAdapter {
   constructor(storage) {
@@ -22,7 +28,7 @@ export class AsyncStorageAdapter {
     try {
       return await this.storage.getItem(key);
     } catch {
-      OursPrivacyLogger.error('error getting item from storage');
+      logStorageError(key, 'error getting item from storage');
       return null;
     }
   }
@@ -31,7 +37,7 @@ export class AsyncStorageAdapter {
     try {
       await this.storage.setItem(key, value);
     } catch {
-      OursPrivacyLogger.error('error setting item in storage');
+      logStorageError(key, 'error setting item in storage');
     }
   }
 
@@ -47,7 +53,7 @@ export class AsyncStorageAdapter {
     try {
       await this.storage.removeItem(key);
     } catch {
-      OursPrivacyLogger.error('error removing item from storage');
+      logStorageError(key, 'error removing item from storage');
     }
   }
 }
