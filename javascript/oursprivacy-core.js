@@ -143,10 +143,12 @@ export const OursPrivacyCore = (storage) => {
           const queue = OursPrivacyQueueManager.getQueue(token, type);
           if (queue.length === 0) return;
           OursPrivacyLogger.log(token, `[Flushing queue] endpoint: ${type}`);
-          OursPrivacyLogger.log(
-            token,
-            `[Flushing queue] queue: ${JSON.stringify(queue)}`,
-          );
+          if (OursPrivacyLogger._shouldLog(token)) {
+            OursPrivacyLogger.log(
+              token,
+              `[Flushing queue] queue: ${JSON.stringify(queue)}`,
+            );
+          }
           const batchSize = config.getFlushBatchSize(token);
           const fallbackIdentityMode = config.getIsManuallySetId(token);
           const identityMode = (item) =>

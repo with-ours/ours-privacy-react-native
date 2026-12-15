@@ -147,6 +147,61 @@ describe('OursPrivacyNetwork', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('times out a hung request after 30 seconds and retries it (PC-17)', async () => {
+    jest.useFakeTimers();
+    const signals = [];
+    fetchMock
+      .mockImplementationOnce(
+        (_url, init) =>
+          new Promise((_resolve, reject) => {
+            signals.push(init.signal);
+            init.signal.addEventListener('abort', () => {
+              const error = new Error('The operation was aborted.');
+              error.name = 'AbortError';
+              reject(error);
+            });
+          }),
+      )
+      .mockResponseOnce(JSON.stringify({ success: true }), { status: 200 });
+
+    const pending = OursPrivacyNetwork.sendRequest({
+      token: mockToken,
+      endpoint: mockEndpoint,
+      data: mockData,
+      serverURL: mockServerURL,
+    });
+    await jest.advanceTimersByTimeAsync(29999);
+    expect(signals[0].aborted).toBe(false);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(signals[0].aborted).toBe(true);
+    await jest.advanceTimersByTimeAsync(2000);
+    await expect(pending).resolves.toEqual({ success: true });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('still cancels a timed request on opt-out instead of retrying it', async () => {
+    fetchMock.mockImplementationOnce(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init.signal.addEventListener('abort', () => {
+            const error = new Error('The operation was aborted.');
+            error.name = 'AbortError';
+            reject(error);
+          });
+        }),
+    );
+    const pending = OursPrivacyNetwork.sendRequest({
+      token: 'cancel-token',
+      endpoint: mockEndpoint,
+      data: mockData,
+      serverURL: mockServerURL,
+    });
+    await Promise.resolve();
+    OursPrivacyNetwork.cancelRequests('cancel-token');
+    await expect(pending).rejects.toThrow('Request cancelled');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('fails with an HTTP error and does not retry for client errors', async () => {
     fetchMock.mockResponseOnce('<html>bad request</html>', { status: 400 });
 

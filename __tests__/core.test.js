@@ -43,6 +43,7 @@ jest.mock('@oursprivacy/react-native/javascript/oursprivacy-config', () => ({
 
 jest.mock('@oursprivacy/react-native/javascript/oursprivacy-logger', () => ({
   OursPrivacyLogger: {
+    _shouldLog: jest.fn().mockReturnValue(false),
     log: jest.fn(),
     error: jest.fn(),
   },
@@ -142,6 +143,21 @@ describe('OursPrivacyQueueManager', () => {
       ['event-1'],
       'indexed',
     );
+  });
+
+  it('does not serialize the queue for a debug log when logging is off', async () => {
+    const toJSON = jest.fn(() => ({}));
+    OursPrivacyQueueManager.getQueue
+      .mockReturnValueOnce([{ ...data, payload: { toJSON } }])
+      .mockReturnValue([]);
+    OursPrivacyNetwork.sendRequest.mockResolvedValue({
+      success: true,
+      accepted: 1,
+      rejected: [],
+    });
+    await OursPrivacyCore().flush(token);
+    expect(OursPrivacyNetwork.sendRequest).toHaveBeenCalled();
+    expect(toJSON).not.toHaveBeenCalled();
   });
 
   it('do not flush the queue if opted out', async () => {
