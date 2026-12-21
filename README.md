@@ -106,7 +106,7 @@ Up to 196 ordinary event-property keys, including registered defaults, leave key
 
 Existing visitor IDs or legacy install markers suppress first-open on upgrade; the SDK records the current host version/build when no earlier version was stored. Saved UUID sessions start a fresh session without repeating first-open. Queued legacy mobile events retain their captured occurrence, identity, and host version; missing occurrence times remain absent. Older events without mobile markers remain unchanged.
 
-`trackAutomaticEvents` defaults to `false`. Set it to `true` to emit the automatic lifecycle events below. Manual `track()` and `trackScreen()` work with it off and still carry session metadata. The `$mobile_*` prefix is reserved for SDK-generated facts; `track()` ignores those names and logs a warning when logging is enabled. Existing `$ae_*` legacy names remain accepted. Full tracking opt-out suppresses both automatic and manual events, discards the current mobile session and unsent queued events, and clears registered default event, user custom, user consent, and attribution properties. It retains the current visitor ID; opt-in starts fresh mobile session state under that ID unless your app changes it. An opted-out launch does not consume the first-open marker.
+`trackAutomaticEvents` defaults to `false`. Set it to `true` to emit the automatic lifecycle events below. Manual `track()` and `trackScreen()` work with it off and still carry session metadata. The `$mobile_*` prefix is reserved for SDK-generated facts; `track()` ignores those names and logs a warning when logging is enabled. Existing `$ae_*` legacy names remain accepted. Full tracking opt-out suppresses both automatic and manual events, discards the current mobile session and unsent queued events, and clears registered default event, user custom, user consent, and attribution properties. A new visitor ID replaces the current one; opt-in starts fresh mobile session state under the new ID unless your app changes it. An opted-out launch does not consume the first-open marker.
 
 For compatibility, successful HTTP responses with an empty body (including 204) or a JSON object without indexed fields acknowledge the full batch. Unknown response fields and an absent `visitor_id` are accepted. Indexed `accepted` counts and `rejected` index/code entries must cover the submitted batch with unique valid indexes. Nonempty malformed bodies, nonobject JSON, and invalid indexed acknowledgments retain the batch until the fifth malformed flush response for that queue head, then discard it with `invalid_acknowledgment`. Restarting the SDK resets the attempt count.
 
@@ -468,7 +468,7 @@ Override the base URL after initialization.
 
 #### `op.setLoggingEnabled(loggingEnabled)`
 
-Enable or disable debug logging. All logging is disabled by default.
+Enable or disable debug logging. All logging is disabled by default. SDK logs never contain event names, properties, visitor IDs, your token, or URLs.
 
 | Parameter        | Type      | Required | Description                   |
 | ---------------- | --------- | -------- | ----------------------------- |
@@ -627,9 +627,11 @@ await op.trackDeepLink(
 
 #### `op.optOutTracking()`
 
-Stop all tracking immediately. Unsent queued events and the current mobile session are discarded, and registered default event, user custom, user consent, and attribution properties are cleared. The current visitor ID is retained, so events after opt-in use that ID with a fresh mobile session. Await `flush()` first to attempt delivery; a failed request remains queued and will be discarded by opt-out.
+Stop all tracking immediately. Unsent queued events and the current mobile session are discarded, and registered default event, user custom, user consent, and attribution properties are cleared. A new visitor ID replaces the current one, so events after opt-in can't be joined to the visitor who opted out; they use the new ID with a fresh mobile session. Await `flush()` first to attempt delivery; a failed request remains queued and will be discarded by opt-out.
 
-For an account switch, call `reset()` to generate a new visitor ID or `setVisitorId()` to adopt the intended ID, according to your app's policy, before tracking resumes. Keep PHI out of visitor IDs and manually supplied properties.
+If storage fails, tracking still stops and the running app still discards queued events, but the returned promise rejects. Call `optOutTracking()` again so the choice survives a restart. Until the old visitor ID and events are gone from storage, `optInTracking()` finishes that cleanup first.
+
+For an account switch, call `setVisitorId()` to adopt the intended ID, according to your app's policy, before tracking resumes. Keep PHI out of visitor IDs and manually supplied properties.
 
 **Returns:** `Promise<void>`
 
@@ -642,7 +644,7 @@ await op.optOutTracking();
 
 #### `op.optInTracking()`
 
-Resume tracking after a previous call to `optOutTracking()`. This also sends an `$opt_in` event to the server.
+Resume tracking after a previous call to `optOutTracking()`. This also sends an `$opt_in` event to the server. If storage fails, the returned promise rejects. Check `hasOptedOutTracking()` before you retry: tracking stays off when the opt-out cleanup or the decision could not be saved.
 
 **Returns:** `Promise<void>`
 
@@ -701,7 +703,7 @@ The SDK sends a JSON body to `POST /ingest` on the configured `serverURL`. Under
         "os_version": "17.0",
         "device_vendor": "Apple",
         "device_model": "iPhone 16 Pro",
-        "version": "react-native@4.2.3",
+        "version": "react-native@4.2.4",
         "sid": "1791201600000"
       }
     }

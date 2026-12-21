@@ -4,7 +4,7 @@ import { OursPrivacyType } from './oursprivacy-constants';
 import { OursPrivacyConfig } from './oursprivacy-config';
 import { OursPrivacyPersistent } from './oursprivacy-persistent';
 import { OursPrivacyQueueManager } from './oursprivacy-queue';
-import { OursPrivacyLogger } from './oursprivacy-logger';
+import { OursPrivacyLogger, logFailure } from './oursprivacy-logger';
 import packageJson from '../package.json';
 import { copyProperties, uuidv4 } from './oursprivacy-utils';
 import { parseAttributionFromURL } from './oursprivacy-attribution';
@@ -81,6 +81,7 @@ export default class OursPrivacyMain {
 
       await this._coreReady;
       await this.oursprivacyPersistent.initializationCompletePromise(token);
+      await this.oursprivacyPersistent.resumeOptOutRotation?.(token);
       if (this.oursprivacyPersistent.getIsManuallySetId?.(token)) {
         this.config.setIsManuallySetId(token, true);
       }
@@ -255,7 +256,7 @@ export default class OursPrivacyMain {
       })
         .catch((error) => {
           failed = true;
-          OursPrivacyLogger.error(token, String(error));
+          logFailure(token, error);
         })
         .finally(() => {
           if (this._checkpointTimer !== timer) return;
@@ -353,9 +354,7 @@ export default class OursPrivacyMain {
               await this._enqueuePendingFacts(token);
             }
             if (this._flushOnBackgroundEnabled) {
-              this.flush(token).catch((error) =>
-                OursPrivacyLogger.error(token, String(error)),
-              );
+              this.flush(token).catch((error) => logFailure(token, error));
             }
           } else if (nextState === 'active') {
             const wasInactive = this._appInactive;
@@ -378,7 +377,7 @@ export default class OursPrivacyMain {
               this._startCheckpoint(token);
             }
           }
-        }).catch((error) => OursPrivacyLogger.error(token, String(error)));
+        }).catch((error) => logFailure(token, error));
       },
     );
   }
@@ -514,11 +513,8 @@ export default class OursPrivacyMain {
       return;
     }
 
-    OursPrivacyLogger.log(
-      token,
-      `Track '${eventName}' with properties`,
-      properties,
-    );
+    // Never the name: apps put URLs and identifiers in event names too.
+    OursPrivacyLogger.log(token, 'Tracking an event');
 
     const snapshot = this._isMobilePlatform()
       ? await this._mobileSession.snapshot(atMs)
@@ -664,24 +660,39 @@ export default class OursPrivacyMain {
     this.core.cancelPendingUploads(token);
     const persistOptOut = this._setOptedOutTrackingFlag(token, true);
     return this._serialize(async () => {
-      await persistOptOut;
-      await this._setOptedOutTrackingFlag(token, true);
       this._stopCheckpoint();
-      await this._mobileSession.disableTracking(
-        OursPrivacyQueueManager.hasAcceptedFirstOpen(
-          token,
-          OursPrivacyType.EVENTS,
-        ),
-      );
-      await OursPrivacyQueueManager.clearQueue(token, OursPrivacyType.EVENTS);
-      OursPrivacyLogger.log(token, 'User has opted out of tracking');
-      await this.oursprivacyPersistent.reset(token, {
-        preserveVisitorId: true,
-      });
       this._defaultEventProperties[token] = {};
       this._defaultUserCustomProperties[token] = {};
       this._defaultUserConsentProperties[token] = {};
       this._attributionDefaultProperties[token] = {};
+      const firstOpenAccepted = OursPrivacyQueueManager.hasAcceptedFirstOpen(
+        token,
+        OursPrivacyType.EVENTS,
+      );
+      // A storage failure in one step must not skip the next: events queued
+      // before the opt-out are never sent. The first failure is still reported.
+      const steps = [
+        () => persistOptOut,
+        () => this._setOptedOutTrackingFlag(token, true),
+        () => this._mobileSession.disableTracking(firstOpenAccepted),
+        () => OursPrivacyQueueManager.clearQueue(token, OursPrivacyType.EVENTS),
+        () => {
+          this.config.setIsManuallySetId(token, true);
+          return this.oursprivacyPersistent.rotateVisitorIdForOptOut(token);
+        },
+        () =>
+          this.oursprivacyPersistent.reset(token, { preserveVisitorId: true }),
+      ];
+      const failures = [];
+      for (const step of steps) {
+        try {
+          await step();
+        } catch (error) {
+          failures.push(error);
+        }
+      }
+      if (failures.length > 0) throw failures[0];
+      OursPrivacyLogger.log(token, 'User has opted out of tracking');
     });
   }
 
@@ -689,6 +700,10 @@ export default class OursPrivacyMain {
     const revision = ++this._consentRevision;
     return this._serialize(async () => {
       if (revision !== this._consentRevision) return;
+      if (this.oursprivacyPersistent.getOptedOut(token)) {
+        await this._finishOptOut(token);
+        if (revision !== this._consentRevision) return;
+      }
       await this._setOptedOutTrackingFlag(token, false);
       this._mobileSession = this._createMobileSession(token);
       this._mobileSession.appVersion = this._appVersion;
@@ -703,6 +718,21 @@ export default class OursPrivacyMain {
       OursPrivacyLogger.log(token, 'User has opted in to tracking');
       await this._track(token, '$opt_in');
     });
+  }
+
+  // Repeats whatever a failed opt-out left undone. Tracking stays closed while
+  // this throws, so an opt-in never resumes the old visitor or their events.
+  async _finishOptOut(token) {
+    if (!this._mobileSession.disabled) {
+      await this._mobileSession.disableTracking(
+        OursPrivacyQueueManager.hasAcceptedFirstOpen(
+          token,
+          OursPrivacyType.EVENTS,
+        ),
+      );
+    }
+    await OursPrivacyQueueManager.clearQueue(token, OursPrivacyType.EVENTS);
+    await this.oursprivacyPersistent.prepareVisitorIdForOptIn(token);
   }
 
   async _setOptedOutTrackingFlag(token, optedOut, explicitDecision = true) {

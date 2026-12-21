@@ -14,6 +14,9 @@ export const getOptOutDecisionKey = (token) =>
   `OURSPRIVACY_${token}_OPT_OUT_DECISION_V1`;
 export const getOptOutDefaultKey = (token) =>
   `OURSPRIVACY_${token}_OPT_OUT_DEFAULT_V1`;
+// 'true' once the visitor ID an opt-out promises to replace has been replaced.
+export const getOptOutRotatedKey = (token) =>
+  `OURSPRIVACY_${token}_OPT_OUT_ROTATED_V1`;
 export const getMobileInstallKey = (token) =>
   `OURSPRIVACY_${token}_MOBILE_INSTALL_V1`;
 export const getQueueMetadataKey = (token, type) =>

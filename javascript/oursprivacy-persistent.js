@@ -8,6 +8,7 @@ import {
   getQueueMetadataKey,
   getOptOutDecisionKey,
   getOptOutDefaultKey,
+  getOptOutRotatedKey,
   getMobileInstallKey,
   getAppHasOpenedBeforeKey,
 } from './oursprivacy-constants';
@@ -99,7 +100,6 @@ export class OursPrivacyPersistent {
       );
     }
     this._durableIdentity[token] = { ...this._identity[token] };
-    OursPrivacyLogger.log(token, 'visitorId:', this._identity[token].visitorId);
   }
 
   async loadIdentity(token) {
@@ -164,6 +164,54 @@ export class OursPrivacyPersistent {
         'error saving visitor ID; it applies until the app restarts',
       );
     }
+  }
+
+  // Replaces the visitor ID for an opt-out. Unlike setExplicitVisitorId, a
+  // storage failure is thrown: the old ID would come back after a restart. The
+  // marker is written last, so its absence means the old ID may still be stored.
+  async rotateVisitorIdForOptOut(token) {
+    const visitorId = uuidv4();
+    this._identity[token] = { visitorId, isManuallySetId: true };
+    await this._commitAuthoritativeVisitorId(token, visitorId);
+    await this.storageAdapter.setItem(getOptOutRotatedKey(token), 'true');
+  }
+
+  // Finishes the rotation of a stored opt-out that could not save its new
+  // visitor ID. Opt-outs stored by versions that kept the ID count too. A
+  // default opt-out has nothing to rotate.
+  async resumeOptOutRotation(token) {
+    if (
+      !this.getOptedOut(token) ||
+      (this.hasStoredOptOutDefault(token) &&
+        !this.hasStoredOptOutDecision(token))
+    ) {
+      return;
+    }
+    const rotated = await this.storageAdapter.getItemStrict(
+      getOptOutRotatedKey(token),
+    );
+    if (rotated === 'true') return;
+    try {
+      await this.rotateVisitorIdForOptOut(token);
+    } catch {
+      OursPrivacyLogger.error(
+        token,
+        'error saving the new visitor ID; opting in will retry',
+      );
+    }
+  }
+
+  // Must succeed before tracking reopens: saves a visitor ID that storage
+  // refused earlier, then clears the marker for the next opt-out.
+  async prepareVisitorIdForOptIn(token) {
+    const visitorId = this.getVisitorId(token);
+    if (visitorId && this._durableIdentity[token]?.visitorId !== visitorId) {
+      await this._commitAuthoritativeVisitorId(token, visitorId);
+    }
+    await this.storageAdapter.setItemStrict(
+      getOptOutRotatedKey(token),
+      'false',
+    );
   }
 
   async persistVisitorId(token) {
@@ -371,6 +419,10 @@ export class OursPrivacyPersistent {
       getQueueKey(token, type),
       JSON.stringify(queue.items ?? queue),
     );
+  }
+
+  async removeQueue(token, type) {
+    await this.storageAdapter.removeItem(getQueueKey(token, type));
   }
 
   async saveQueueMetadata(token, type, metadata) {

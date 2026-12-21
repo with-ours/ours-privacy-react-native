@@ -62,7 +62,7 @@ export class OursPrivacyConfig {
       ...this._config[token],
       serverURL,
     };
-    OursPrivacyLogger.log(token, `Set serverURL: ${serverURL}`);
+    OursPrivacyLogger.log(token, 'Set serverURL');
   }
 
   getServerURL(token) {

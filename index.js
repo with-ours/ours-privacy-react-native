@@ -1,7 +1,7 @@
 'use strict';
 
 import OursPrivacyMain from './javascript/oursprivacy-main';
-import { OursPrivacyLogger } from './javascript/oursprivacy-logger';
+import { OursPrivacyLogger, logFailure } from './javascript/oursprivacy-logger';
 
 const ERROR_MESSAGE = {
   INVALID_OBJECT: ' is not a valid json object',
@@ -127,7 +127,8 @@ export class OursPrivacy {
 
   /**
    * Stop all tracking immediately. Queued events that have not been flushed
-   * are discarded. Await flush() before opting out to send queued events first.
+   * are discarded and a new visitor ID replaces the current one. Await flush()
+   * before opting out to send queued events first.
    */
   optOutTracking() {
     this._requireInit();
@@ -298,9 +299,7 @@ export class OursPrivacy {
   }
 
   _observeOperation(completion) {
-    completion.catch((error) =>
-      OursPrivacyLogger.error(this.token, String(error)),
-    );
+    completion.catch((error) => logFailure(this.token, error));
     return completion;
   }
 

@@ -4,6 +4,7 @@ import { OursPrivacyType } from './oursprivacy-constants';
 import { OursPrivacyConfig } from './oursprivacy-config';
 import { OursPrivacyPersistent } from './oursprivacy-persistent';
 import { OursPrivacyLogger } from './oursprivacy-logger';
+import { describeError } from './oursprivacy-utils';
 
 const pendingFlushes = new Map();
 
@@ -87,8 +88,7 @@ export const OursPrivacyCore = (storage) => {
   const isValidAndSerializable = (token, obj) => {
     try {
       JSON.stringify(obj);
-    } catch (error) {
-      OursPrivacyLogger.error(token, `Error in OursPrivacy payload: ${error}`);
+    } catch {
       return false;
     }
     return true;
@@ -110,10 +110,7 @@ export const OursPrivacyCore = (storage) => {
       return false;
     }
     await OursPrivacyQueueManager.enqueue(token, type, data);
-    OursPrivacyLogger.log(
-      token,
-      `Event added to queue. Payload: '${JSON.stringify(data)}'`,
-    );
+    OursPrivacyLogger.log(token, 'Event added to queue');
     return true;
   };
 
@@ -142,13 +139,10 @@ export const OursPrivacyCore = (storage) => {
         ) {
           const queue = OursPrivacyQueueManager.getQueue(token, type);
           if (queue.length === 0) return;
-          OursPrivacyLogger.log(token, `[Flushing queue] endpoint: ${type}`);
-          if (OursPrivacyLogger._shouldLog(token)) {
-            OursPrivacyLogger.log(
-              token,
-              `[Flushing queue] queue: ${JSON.stringify(queue)}`,
-            );
-          }
+          OursPrivacyLogger.log(
+            token,
+            `[Flushing queue] endpoint: ${type}, events: ${queue.length}`,
+          );
           const batchSize = config.getFlushBatchSize(token);
           const fallbackIdentityMode = config.getIsManuallySetId(token);
           const identityMode = (item) =>
@@ -290,14 +284,14 @@ export const OursPrivacyCore = (storage) => {
               } catch (saveError) {
                 OursPrivacyLogger.error(
                   token,
-                  `Failed to save rejected batch removal: ${saveError}`,
+                  `Failed to save rejected batch removal: ${describeError(saveError)}`,
                 );
                 return;
               }
             }
             OursPrivacyLogger.error(
               token,
-              `Error sending event batch from queue, error: ${error}`,
+              `Error sending event batch from queue: ${describeError(error)}`,
             );
             return;
           }

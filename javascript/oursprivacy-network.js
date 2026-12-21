@@ -1,8 +1,10 @@
 import { OursPrivacyLogger } from './oursprivacy-logger';
+import { describeError } from './oursprivacy-utils';
 
 export class OursPrivacyHttpError extends Error {
   constructor(message, errorCode) {
     super(message);
+    this.name = 'OursPrivacyHttpError';
     this.code = errorCode;
   }
 }
@@ -10,6 +12,7 @@ export class OursPrivacyHttpError extends Error {
 class OursPrivacyRequestCancelledError extends Error {
   constructor() {
     super('Request cancelled after tracking opt-out');
+    this.name = 'OursPrivacyRequestCancelledError';
   }
 }
 
@@ -65,7 +68,7 @@ export const OursPrivacyNetwork = (() => {
       if (controller.signal.aborted) {
         throw new OursPrivacyRequestCancelledError();
       }
-      OursPrivacyLogger.log(token, `Sending request to: ${url}`);
+      OursPrivacyLogger.log(token, `Sending request, endpoint: ${endpoint}`);
       const attemptController = new AbortController();
       const onCancel = () => attemptController.abort();
       controller.signal.addEventListener('abort', onCancel, { once: true });
@@ -100,10 +103,12 @@ export const OursPrivacyNetwork = (() => {
           responseText = await response.text();
         } catch (error) {
           if (timedOut && !controller.signal.aborted) {
-            throw new Error(
+            const timeout = new Error(
               `Request timed out after ${REQUEST_TIMEOUT_MS / 1000} seconds`,
               { cause: error },
             );
+            timeout.name = 'TimeoutError';
+            throw timeout;
           }
           throw error;
         } finally {
@@ -143,7 +148,7 @@ export const OursPrivacyNetwork = (() => {
         }
         OursPrivacyLogger.warn(
           token,
-          `API request to ${url} has failed with reason: ${error.message}`,
+          `API request failed: ${describeError(error)}`,
         );
         const maxRetries = 5;
         const backoff = Math.min(2 ** count * 2000, 60000);

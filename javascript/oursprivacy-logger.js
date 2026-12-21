@@ -1,4 +1,5 @@
 import { OursPrivacyConfig } from './oursprivacy-config';
+import { describeError } from './oursprivacy-utils';
 
 export class OursPrivacyLogger {
   static _shouldLog(token) {
@@ -32,4 +33,8 @@ export class OursPrivacyLogger {
       console.error(...OursPrivacyLogger._prependPrefix(args));
     }
   }
+}
+
+export function logFailure(token, error) {
+  OursPrivacyLogger.error(token, `SDK call failed: ${describeError(error)}`);
 }
