@@ -6,6 +6,15 @@ export function uuidv4() {
   });
 }
 
+// What failed, safe to log: an error's message can quote event data, URLs or
+// storage keys, which contain the token.
+export function describeError(error) {
+  if (error?.name === 'OursPrivacyHttpError' && error.code) {
+    return `HTTP ${error.code}`;
+  }
+  return error?.name || typeof error;
+}
+
 const isPlainContainer = (value) => {
   if (Array.isArray(value)) return true;
   const prototype = Object.getPrototypeOf(value);

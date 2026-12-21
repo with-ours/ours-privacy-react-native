@@ -51,6 +51,8 @@ jest.mock('@oursprivacy/react-native/javascript/oursprivacy-persistent', () => {
           updateVisitorId: jest.fn(),
           persistVisitorId: jest.fn(),
           setExplicitVisitorId: jest.fn(),
+          rotateVisitorIdForOptOut: jest.fn(),
+          prepareVisitorIdForOptIn: jest.fn(),
           loadSuperProperties: jest.fn(),
           persistSuperProperties: jest.fn(),
           loadOptedOut: jest.fn(),
@@ -258,7 +260,7 @@ describe('OursPrivacyMain', () => {
     ).toHaveBeenCalledWith(token);
   });
 
-  it('optOutTracking should clear queued events without rotating visitor identity', async () => {
+  it('optOutTracking should clear queued events and rotate the visitor identity', async () => {
     await oursprivacyMain.optOutTracking(token);
 
     expect(OursPrivacyQueueManager.clearQueue).toHaveBeenCalledWith(
@@ -269,6 +271,9 @@ describe('OursPrivacyMain', () => {
       token,
       { preserveVisitorId: true },
     );
+    expect(
+      oursprivacyMain.oursprivacyPersistent.rotateVisitorIdForOptOut,
+    ).toHaveBeenCalledWith(token);
   });
 
   it('optOutTracking should clear attribution and all default properties', async () => {

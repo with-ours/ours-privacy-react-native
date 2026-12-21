@@ -120,13 +120,22 @@ export const OursPrivacyQueueManager = (() => {
       });
     });
 
+  // Empties memory before storage, so a failed write can't bring the cleared
+  // events back, and falls back to deleting them, which needs no free space.
   const clearQueue = (token, type) =>
-    serialize(token, type, () =>
-      save(token, type, {
+    serialize(token, type, async () => {
+      const queue = {
         ...(_queues[token]?.[type] || normalize()),
         items: [],
-      }),
-    );
+      };
+      _queues[token] = { ..._queues[token], [type]: queue };
+      try {
+        await save(token, type, queue);
+      } catch (error) {
+        await getPersistent().removeQueue(token, type);
+        throw error;
+      }
+    });
 
   return {
     initialize,
